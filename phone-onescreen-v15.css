@@ -40,3 +40,18 @@
   .app:not(.view-open) .hero .destination-gamedev{left:86%!important;top:50%!important}
   .app:not(.view-open) .hero .destination-ai{left:50%!important;top:75%!important}
 }
+
+/* Dotyková zařízení: stránka se nesmí posouvat do stran a focus do inputu nesmí spustit přiblížení (iOS zoomuje pole s písmem < 16 px). */
+@media (hover:none) and (pointer:coarse){
+  html,body{overflow-x:hidden;overflow-x:clip;max-width:100%;overscroll-behavior-x:none;touch-action:pan-y pinch-zoom}
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}
+}
+
+/* Úvod na telefonu = pevná obrazovka: nic se neposouvá, záhlaví (nahoře) i tlačítko + právní odkazy (dole) jsou vždy vidět.
+   dvh sleduje skutečnou výšku vč. sbalování lišty Safari. Detail oboru / O mně se scrolluje jako dřív. */
+@media (max-width:670px){
+  html:has(.app:not(.view-open)),body:has(.app:not(.view-open)){height:100dvh;overflow:hidden;overscroll-behavior:none}
+  body:has(.app:not(.view-open)) .app{height:calc(100dvh - 40px)!important;max-height:calc(100dvh - 40px)}
+  body:has(.app:not(.view-open)) .app .hero{height:calc(100dvh - 40px)!important;min-height:0!important}
+  body:has(.app:not(.view-open)) .site-legal{position:fixed;left:0;right:0;bottom:0;height:40px;margin:0;padding:0 8px;display:flex;align-items:center;justify-content:center;font-size:11px;white-space:nowrap;background:#040711;z-index:20}
+}
