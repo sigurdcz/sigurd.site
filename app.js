@@ -46,6 +46,7 @@
   let activePage = 'home';
   let W=0,H=0,DPR=1, t0=performance.now();
   let neuralPoints=[], neuralEdges=[], stars=[];
+  const edgeBuckets=Array.from({length:10},()=>[]);
 
   // Deterministic random data keeps the neural anatomy coherent between frames.
   function rngFactory(seed) { return () => { seed = (Math.imul(seed,1664525)+1013904223)|0; return (seed>>>0)/4294967296; }; }
@@ -133,10 +134,24 @@
   function strokeCurve(p) {
     ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.bezierCurveTo(p.b.x,p.b.y,p.c.x,p.c.y,p.d.x,p.d.y);
   }
+  // Glow dots are pre-rendered once per colour and blitted with drawImage (no per-dot gradient allocation).
+  const glowSprites=new Map();
+  function glowSprite(color) {
+    const key=color[0]+','+color[1]+','+color[2];
+    let c=glowSprites.get(key);
+    if(c)return c;
+    c=document.createElement('canvas');c.width=c.height=64;
+    const g=c.getContext('2d');
+    const grad=g.createRadialGradient(32,32,0,32,32,32);
+    grad.addColorStop(0,rgba(color,1));grad.addColorStop(.12,rgba(color,.52));grad.addColorStop(1,rgba(color,0));
+    g.fillStyle=grad;g.fillRect(0,0,64,64);
+    glowSprites.set(key,c);return c;
+  }
   function drawGlowingDot(x,y,r,color,alpha) {
-    let grad=ctx.createRadialGradient(x,y,0,x,y,r*5);
-    grad.addColorStop(0,rgba(color,alpha));grad.addColorStop(.12,rgba(color,alpha*.52));grad.addColorStop(1,rgba(color,0));
-    ctx.fillStyle=grad;ctx.beginPath();ctx.arc(x,y,r*5,0,Math.PI*2);ctx.fill();
+    const s=r*10;
+    ctx.globalAlpha=Math.min(1,alpha);
+    ctx.drawImage(glowSprite(color),x-r*5,y-r*5,s,s);
+    ctx.globalAlpha=1;
   }
   function drawLensFlare(x,y,rgb,strength=1,size=56){
     ctx.save();ctx.globalCompositeOperation='lighter';
@@ -173,21 +188,25 @@
       const opacity=(activePage!=='home'?.32:1)*(dim?.19:hot?1.7:1);
       const rgb=domain.color;
       ctx.save();ctx.globalCompositeOperation='lighter';
+      const curves=[];
+      for(let fiber=0;fiber<11;fiber++)curves.push(curveFor(core,target,i,fiber));
+      // Batched passes (no shadowBlur): wide soft halo, scatter, then thin filaments.
+      const strokeAll=(skipCentral,only)=>{
+        ctx.beginPath();
+        for(let fiber=0;fiber<11;fiber++){
+          if(only?fiber!==5:fiber===5)continue;
+          const p=curves[fiber];ctx.moveTo(p.a.x,p.a.y);ctx.bezierCurveTo(p.b.x,p.b.y,p.c.x,p.c.y,p.d.x,p.d.y);
+        }
+      };
+      strokeAll(true,false);ctx.strokeStyle=rgba(rgb,.03*opacity);ctx.lineWidth=9;ctx.stroke();
+      ctx.strokeStyle=rgba(rgb,.051*opacity);ctx.lineWidth=2.6;ctx.stroke();
+      ctx.strokeStyle=rgba(rgb,.21*opacity);ctx.lineWidth=.55;ctx.stroke();
+      strokeAll(false,true);ctx.strokeStyle=rgba(rgb,.07*opacity);ctx.lineWidth=17;ctx.stroke();
+      ctx.strokeStyle=rgba(rgb,.155*opacity);ctx.lineWidth=5.2;ctx.stroke();
+      ctx.strokeStyle=rgba(rgb,.64*opacity);ctx.lineWidth=1.15;ctx.stroke();
       for(let fiber=0;fiber<11;fiber++){
-        let p=curveFor(core,target,i,fiber);
+        const p=curves[fiber];
         const central=fiber===5;
-        // Thick light scattering pass.
-        strokeCurve(p);
-        ctx.strokeStyle=rgba(rgb,(central?.155:.051)*opacity);
-        ctx.lineWidth=central?5.2:2.6;
-        ctx.shadowColor=rgba(rgb,.6*opacity);
-        ctx.shadowBlur=central?26:14;
-        ctx.stroke();
-        // Detailed conductive filaments.
-        ctx.shadowBlur=0;strokeCurve(p);
-        ctx.strokeStyle=rgba(rgb,(central?.64:.21)*opacity);
-        ctx.lineWidth=central?1.15:.55;
-        ctx.stroke();
         if(fiber%2===0){
           for(let k=1;k<7;k++){
             const u=k/7;
@@ -209,17 +228,16 @@
             if(z===0)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
           }
           const end=bezier(p.a,p.b,p.c,p.d,u);
+          ctx.strokeStyle=rgba(rgb,.16*opacity);ctx.lineWidth=central?9:5;ctx.stroke();
           ctx.lineWidth=central?2.6:1.3;
-          ctx.strokeStyle=rgba(rgb,(central?.85:.45)*opacity);
-          ctx.shadowColor=rgba(rgb,.8*opacity);ctx.shadowBlur=central?20:11;ctx.stroke();
-          ctx.shadowBlur=0;
+          ctx.strokeStyle=rgba(rgb,(central?.85:.45)*opacity);ctx.stroke();
           drawGlowingDot(end.x,end.y,central?1.5:.8,rgb,.8*opacity);
         }
       }
       // Fine, irregular dendritic side fibers.
       for(let branch=0;branch<22;branch++){
         const fiber=branch%11;
-        const p=curveFor(core,target,i,fiber);
+        const p=curves[fiber];
         const phase=(branch*.618034)%1;
         const t=.20+phase*.65;
         const from=bezier(p.a,p.b,p.c,p.d,t);
@@ -259,7 +277,7 @@
     ctx.fillStyle=bg;ctx.beginPath();ctx.arc(core.x,core.y,136*scale,0,Math.PI*2);ctx.fill();
     for(const sgn of [-1,1]){
       const S=outlineHemisphere(core.x,core.y,sgn,scale);
-      ctx.strokeStyle='rgba(107,221,238,.09)';ctx.lineWidth=1.5;ctx.shadowBlur=24;ctx.shadowColor='rgba(98,220,255,.6)';ctx.stroke();ctx.shadowBlur=0;
+      ctx.strokeStyle='rgba(98,220,255,.035)';ctx.lineWidth=9;ctx.stroke();ctx.strokeStyle='rgba(107,221,238,.09)';ctx.lineWidth=1.5;ctx.stroke();
       ctx.strokeStyle='rgba(143,219,252,.19)';ctx.lineWidth=.55;ctx.stroke();
       // Short inner folds suggest a genuine cortical form.
       for(let f=0;f<8;f++){
@@ -273,18 +291,28 @@
       x:core.x+(n.x+Math.sin(now*.00057*n.speed+n.phase)*2.3)*scale,
       y:core.y+(n.y+Math.cos(now*.00063*n.speed+n.phase)*2.5)*scale
     }));
+    // Edges are bucketed by alpha/width so ~600 strokes become ~10 batched paths.
+    const buckets=edgeBuckets;
+    for(let b=0;b<buckets.length;b++)buckets[b].length=0;
     for(const edge of neuralEdges){
-      const a=pts[edge.a],b=pts[edge.b];
       const lum=.09+.09*edge.lum+Math.sin(now*.0015+edge.phase)*.035;
-      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
-      ctx.strokeStyle=`rgba(126,218,243,${lum})`;ctx.lineWidth=edge.lum>.83?.7:.42;ctx.stroke();
+      const idx=clamp(Math.floor((lum-.08)/.03),0,4)+(edge.lum>.83?5:0);
+      buckets[idx].push(edge);
+    }
+    for(let b=0;b<buckets.length;b++){
+      const list=buckets[b];if(!list.length)continue;
+      ctx.beginPath();
+      for(const edge of list){const a=pts[edge.a],c=pts[edge.b];ctx.moveTo(a.x,a.y);ctx.lineTo(c.x,c.y);}
+      ctx.strokeStyle=`rgba(126,218,243,${.095+.03*(b%5)})`;ctx.lineWidth=b>=5?.7:.42;ctx.stroke();
     }
     // Select veins catch a much broader soft light, but don't blur the whole web.
+    ctx.beginPath();
     for(let k=0;k<neuralEdges.length;k+=13){
       const edge=neuralEdges[k],a=pts[edge.a],b=pts[edge.b];
-      ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
-      ctx.strokeStyle='rgba(135,241,255,.19)';ctx.lineWidth=1.2;ctx.shadowColor='#61ccf5';ctx.shadowBlur=9;ctx.stroke();ctx.shadowBlur=0;
+      ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
     }
+    ctx.strokeStyle='rgba(97,204,245,.07)';ctx.lineWidth=5;ctx.stroke();
+    ctx.strokeStyle='rgba(135,241,255,.19)';ctx.lineWidth=1.2;ctx.stroke();
     for(let k=0;k<neuralPoints.length;k++){
       const p=pts[k],n=neuralPoints[k];
       const glow=Math.sin(now*.0011*n.speed+n.phase)*.5+.5;
@@ -308,7 +336,7 @@
     if(document.hidden) return;
     animationId = requestAnimationFrame(draw);
     if(W<=0) return;
-    const frameInterval = reduced ? 220 : activePage !== 'home' ? 100 : mobileQuery.matches ? 33.4 : 22.3;
+    const frameInterval = reduced ? 220 : activePage !== 'home' ? 100 : mobileQuery.matches ? 40 : 33.4;
     if(now-lastDraw < frameInterval)return;
     lastDraw=now;
     frameCounter++;
@@ -382,7 +410,7 @@
       const line=document.createElement('div');line.className='project-item';
       const number=document.createElement('span');number.className='project-no';number.textContent=String(index+1).padStart(2,'0');
       const name=document.createElement('span');name.textContent=title;
-      const arrow=document.createElement('span');arrow.className='project-arr';arrow.textContent='↗';
+      const arrow=document.createElement('span');arrow.className='project-arr';arrow.textContent='↗︎';
       line.append(number,name,arrow);return line;
     }));
     window.NeuralPortfolio?.render(d.id);

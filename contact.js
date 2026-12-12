@@ -5,7 +5,7 @@
     <label>Vaše zpráva<textarea name="message" minlength="10" maxlength="5000" required placeholder="Popište svůj nápad nebo problém. Není potřeba technické zadání."></textarea></label>
     <div class="contact-hidden" aria-hidden="true"><label>Web<input name="website" tabindex="-1" autocomplete="off"></label></div>
     <p class="contact-fineprint">Vaše údaje použiji pouze k odpovědi na tento dotaz, ne k marketingovým sdělením.</p>
-    <p class="contact-feedback" role="status" aria-live="polite"></p><button type="submit" class="contact-send">ODESLAT ZPRÁVU ↗</button>
+    <p class="contact-feedback" role="status" aria-live="polite"></p><button type="submit" class="contact-send">ODESLAT ZPRÁVU ↗︎</button>
   </form>`;
   document.querySelectorAll('[data-contact-form]').forEach(el => {
     el.innerHTML = template(); const form = el.querySelector('form'), feedback = form.querySelector('.contact-feedback'), button = form.querySelector('button[type=submit]');
@@ -20,7 +20,7 @@
         const json=await response.json(); if (!response.ok || !json.ok) throw new Error(json.message || 'Zprávu se nepodařilo odeslat.');
         feedback.classList.add('success'); feedback.textContent=json.message; form.reset();
       } catch (error) { feedback.textContent=error.message || 'Odeslání se nezdařilo. Zkontrolujte nastavení PHP hostingu.'; }
-      finally { button.disabled=false; button.textContent='ODESLAT ZPRÁVU ↗'; }
+      finally { button.disabled=false; button.textContent='ODESLAT ZPRÁVU ↗︎'; }
     });
   });
   const modal=document.getElementById('contactModal'); if (!modal) return;
