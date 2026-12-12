@@ -125,7 +125,9 @@
     const spread=Math.sin(seed)*17+offset*1.15;
     const bend=[-24,20,15,-25,24][domainIndex]+Math.sin(seed*.9)*13;
     const brainShift=mobileQuery.matches?41:57;
-    const a={x:core.x+nx*brainShift+px*offset,y:core.y+ny*brainShift+py*offset};
+    // Each fibre is rooted at a different depth inside the brain and fades in from there.
+    const depth=brainShift-6-((fiber*.618034+domainIndex*.37)%1)*36;
+    const a={x:core.x+nx*depth+px*offset*.8,y:core.y+ny*depth+py*offset*.8};
     const d={x:target.x+px*offset*.085,y:target.y+py*offset*.085};
     const b={x:a.x+dx*.35+px*(bend+spread),y:a.y+dy*.35+py*(bend+spread)};
     const c={x:core.x+dx*.77+px*(bend*.6+spread*.73),y:core.y+dy*.77+py*(bend*.6+spread*.73)};
@@ -190,20 +192,24 @@
       ctx.save();ctx.globalCompositeOperation='lighter';
       const curves=[];
       for(let fiber=0;fiber<11;fiber++)curves.push(curveFor(core,target,i,fiber));
-      // Batched passes (no shadowBlur): wide soft halo, scatter, then thin filaments.
-      const strokeAll=(skipCentral,only)=>{
-        ctx.beginPath();
-        for(let fiber=0;fiber<11;fiber++){
-          if(only?fiber!==5:fiber===5)continue;
-          const p=curves[fiber];ctx.moveTo(p.a.x,p.a.y);ctx.bezierCurveTo(p.b.x,p.b.y,p.c.x,p.c.y,p.d.x,p.d.y);
+      // Per-fibre passes; a gradient along the fibre fades its root in smoothly (no hard edge at the brain).
+      for(let fiber=0;fiber<11;fiber++){
+        const p=curves[fiber],c5=fiber===5;
+        const fade=(alpha)=>{
+          const g=ctx.createLinearGradient(p.a.x,p.a.y,p.a.x+p.nx*52,p.a.y+p.ny*52);
+          g.addColorStop(0,rgba(rgb,0));g.addColorStop(.35,rgba(rgb,alpha*.35));g.addColorStop(1,rgba(rgb,alpha));return g;
+        };
+        strokeCurve(p);
+        if(c5){
+          ctx.strokeStyle=fade(.07*opacity);ctx.lineWidth=17;ctx.stroke();
+          ctx.strokeStyle=fade(.155*opacity);ctx.lineWidth=5.2;ctx.stroke();
+          ctx.strokeStyle=fade(.64*opacity);ctx.lineWidth=1.15;ctx.stroke();
+        }else{
+          ctx.strokeStyle=fade(.03*opacity);ctx.lineWidth=9;ctx.stroke();
+          ctx.strokeStyle=fade(.051*opacity);ctx.lineWidth=2.6;ctx.stroke();
+          ctx.strokeStyle=fade(.21*opacity);ctx.lineWidth=.55;ctx.stroke();
         }
-      };
-      strokeAll(true,false);ctx.strokeStyle=rgba(rgb,.03*opacity);ctx.lineWidth=9;ctx.stroke();
-      ctx.strokeStyle=rgba(rgb,.051*opacity);ctx.lineWidth=2.6;ctx.stroke();
-      ctx.strokeStyle=rgba(rgb,.21*opacity);ctx.lineWidth=.55;ctx.stroke();
-      strokeAll(false,true);ctx.strokeStyle=rgba(rgb,.07*opacity);ctx.lineWidth=17;ctx.stroke();
-      ctx.strokeStyle=rgba(rgb,.155*opacity);ctx.lineWidth=5.2;ctx.stroke();
-      ctx.strokeStyle=rgba(rgb,.64*opacity);ctx.lineWidth=1.15;ctx.stroke();
+      }
       for(let fiber=0;fiber<11;fiber++){
         const p=curves[fiber];
         const central=fiber===5;
@@ -228,10 +234,11 @@
             if(z===0)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
           }
           const end=bezier(p.a,p.b,p.c,p.d,u);
-          ctx.strokeStyle=rgba(rgb,.16*opacity);ctx.lineWidth=central?9:5;ctx.stroke();
+          const rootFade=Math.min(1,u/.2);
+          ctx.strokeStyle=rgba(rgb,.16*opacity*rootFade);ctx.lineWidth=central?9:5;ctx.stroke();
           ctx.lineWidth=central?2.6:1.3;
-          ctx.strokeStyle=rgba(rgb,(central?.85:.45)*opacity);ctx.stroke();
-          drawGlowingDot(end.x,end.y,central?1.5:.8,rgb,.8*opacity);
+          ctx.strokeStyle=rgba(rgb,(central?.85:.45)*opacity*rootFade);ctx.stroke();
+          drawGlowingDot(end.x,end.y,central?1.5:.8,rgb,.8*opacity*rootFade);
         }
       }
       // Fine, irregular dendritic side fibers.
