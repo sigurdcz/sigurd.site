@@ -1,0 +1,10 @@
+# Vynucení HTTPS a jedné adresy webu (bez www). Za proxy se HTTPS pozná podle X-Forwarded-Proto.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+RewriteCond %{SERVER_PORT} !^443$
+RewriteRule ^ https://sigurd.site%{REQUEST_URI} [L,R=301]
+RewriteCond %{HTTP_HOST} ^www\.sigurd\.site$ [NC]
+RewriteRule ^ https://sigurd.site%{REQUEST_URI} [L,R=301]
+</IfModule>
