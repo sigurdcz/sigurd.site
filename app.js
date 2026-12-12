@@ -387,7 +387,11 @@
   },{passive:true});
   app.addEventListener('pointerleave',()=>{cursorGlow.style.opacity='0';pointer.active=false;brainAnchor.style.translate='0 0'});
 
+  // Obory s novou samostatnou stránkou (pilot): navigace jde na stránku, ne do SPA detailu.
+  const STATIC_PAGES={aplikace:'/aplikace.html'};
+  const ROUTE_ALIAS={'aplikace-sluzby':'aplikace'};
   function navigate(id) {
+    if(STATIC_PAGES[id]&&!location.pathname.endsWith('aplikace-sluzby.html')){location.assign(STATIC_PAGES[id]);return}
     const routeURL=(id==='home'?'index':id)+'.html';
     try {
       history.pushState(null,'',routeURL);
@@ -442,7 +446,7 @@
     if(activePage==='home')document.title='Sigurd — Backend, Web, Aplikace, GameDev a AI | Portfolio';
     else if(d)document.title=`${d.name} — Sigurd | Portfolio`;
     else document.title='O mně — Sigurd | Portfolio';
-    const routeName=d?d.id+'.html':activePage==='about'?'o-mne.html':'';
+    const routeName=d?(d.id==='aplikace'?'aplikace-sluzby':d.id)+'.html':activePage==='about'?'o-mne.html':'';
     const canonical=document.querySelector('link[rel=canonical]');if(canonical)canonical.href='https://sigurd.site/'+routeName;
     const description=document.querySelector('meta[name=description]');if(description)description.content=d?d.description:'Interaktivní portfolio vývojáře Sigurda Gnezdilova: Backend, Web, Aplikace, GameDev a AI.';
     const ogTitle=document.querySelector('meta[property="og:title"]');if(ogTitle)ogTitle.content=document.title;
@@ -459,7 +463,7 @@
   $('aboutExplore').addEventListener('click',()=>navigate('home'));
   document.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&activePage!=='home')navigate('home')});
   const getRoute=()=>decodeURIComponent(location.hash.slice(1))||document.documentElement.dataset.initialRoute||location.pathname.split('/').pop().replace(/\.html$/,'')||'home';
-  window.addEventListener('popstate',()=>showRoute(location.pathname.split('/').pop().replace(/\.html$/,'')||getRoute()));
+  window.addEventListener('popstate',()=>showRoute(((n)=>ROUTE_ALIAS[n]||n)(location.pathname.split('/').pop().replace(/\.html$/,''))||getRoute()));
   window.addEventListener('hashchange',()=>showRoute(decodeURIComponent(location.hash.slice(1))));
   showRoute(getRoute());
 
