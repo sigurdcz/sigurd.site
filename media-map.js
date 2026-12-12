@@ -1,8 +1,8 @@
 /** Projektove fotografie: hlavni nahled a snimky v detailu. */
 const mediaSet = (folder, count) => ({
-  cover: `assets/screenshots/${folder}/hlavni.jpg`,
+  cover: `assets/screenshots/${folder}/hlavni.jpg?v=15.4`,
   gallery: Array.from({length: count}, (_, index) =>
-    `assets/screenshots/${folder}/galerie/${String(index + 1).padStart(2, '0')}.jpg`
+    `assets/screenshots/${folder}/galerie/${String(index + 1).padStart(2, '0')}.jpg?v=15.4`
   )
 });
 
